@@ -1,15 +1,45 @@
 @import "tailwindcss";
 
-/* Palette pulled from the Miracle Breed Assembly logo */
+/* Palette pulled from the Miracle Breed Assembly logo (ministries + footer) */
 @theme {
   --color-blue: #1b6fb5;
   --color-gold: #f2a413;
   --color-leaf: #72b843;
   --color-ink: #0c2b47;
   --color-paper: #f6f8f3;
-  --font-sans: var(--font-work), system-ui, sans-serif;
+
+  /* Palette pulled from the reference design (hero + who we are) */
+  --color-char: #141414; /* hero + near-black text */
+  --color-mist: #f4f4f4; /* light grey section background */
+  --color-live: #f0392b; /* "To Live" countdown badge */
+  --color-pin: #0a7cff; /* map directions button */
 }
 
-html { scroll-behavior: smooth; }
-body { color: var(--color-ink); background: #fff; }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+/* Fonts: `inline` so the Jakarta variable from layout.tsx resolves correctly */
+@theme inline {
+  --font-sans: var(--font-jakarta), system-ui, sans-serif;
+  --font-display: var(--font-jakarta), system-ui, sans-serif;
+}
+
+body {
+  color: var(--color-ink);
+  background: #fff;
+}
+
+/* Lenis smooth scroll. The browser's own smooth scrolling must be off or the two fight. */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+.lenis.lenis-scrolling iframe {
+  pointer-events: none;
+}
