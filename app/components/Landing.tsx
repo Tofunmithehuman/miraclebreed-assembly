@@ -10,6 +10,7 @@ import {
   BookOpen,
   CalendarDays,
   ChevronDown,
+  Flower2,
   HandHeart,
   Heart,
   HeartHandshake,
@@ -17,9 +18,11 @@ import {
   Music2,
   Navigation,
   Play,
+  Shield,
   Smartphone,
   Sparkles,
   Users,
+  Video,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -31,6 +34,7 @@ const easeInOut = (t: number) =>
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 4);
 
 /* ---- Content: edit freely ---- */
+const LOGO = "/Logo.jpg"; // file in /public (the name is case-sensitive). Used in the loader, nav, menu and sermon card.
 const MAP_QUERY = "Miracle Breed Assembly"; // replace with the full street address, e.g. "Miracle Breed Assembly, 12 Example Street, Lagos"
 const MAP_EMBED = `https://maps.google.com/maps?q=${encodeURIComponent(MAP_QUERY)}&z=15&output=embed`;
 const MAP_DIRECTIONS = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(MAP_QUERY)}`;
@@ -51,6 +55,7 @@ const moreLinks = [
   ["Service times", "visit"],
   ["Contact", "visit"],
 ];
+const menuItems = [...links, ...moreLinks];
 
 type About = {
   name: string;
@@ -105,7 +110,14 @@ const about: About[] = [
   },
 ];
 
-const ministries = [
+type Ministry = {
+  Icon: LucideIcon;
+  name: string;
+  text: string;
+  img?: string; // photo in /public/images/<img>.jpg (card falls back to its colour if missing)
+  tone?: string; // card colours when there is no photo
+};
+const ministries: Ministry[] = [
   {
     Icon: Music2,
     name: "Worship & choir",
@@ -129,6 +141,24 @@ const ministries = [
     name: "Outreach",
     text: "Serving our community with love.",
     img: "outreach",
+  },
+  {
+    Icon: Shield,
+    name: "Men's fellowship",
+    text: "Brothers sharpening one another in faith.",
+    tone: "bg-blue text-white",
+  },
+  {
+    Icon: Flower2,
+    name: "Women's fellowship",
+    text: "Sisters growing, praying and serving together.",
+    tone: "bg-leaf text-ink",
+  },
+  {
+    Icon: Video,
+    name: "Media & tech",
+    text: "Carrying every service to those who cannot be here.",
+    tone: "bg-gold text-ink",
   },
 ];
 
@@ -226,7 +256,7 @@ function LiveChip() {
   }, []);
   return (
     <div
-      className="flex items-center rounded-lg border border-white bg-black/30 p-[3px] text-sm backdrop-blur-sm"
+      className="flex items-center rounded-lg border border-white bg-black/30 p-0.75 text-sm backdrop-blur-sm"
       aria-live="off"
     >
       <span className="rounded-md bg-live px-2.5 py-1 font-semibold tabular-nums">
@@ -239,8 +269,8 @@ function LiveChip() {
   );
 }
 
-/* Real Google Map in a box that opens and closes. The iframe loads on first open. */
-function MapToggle() {
+/* Floating map button, fixed bottom-right. Opens a real Google Map; the iframe loads on first open. */
+function MapFab() {
   const [open, setOpen] = useState(false);
   const [seen, setSeen] = useState(false);
   useEffect(() => {
@@ -254,13 +284,13 @@ function MapToggle() {
     setOpen((o) => !o);
   };
   return (
-    <div className="hero-in relative z-20 self-start md:self-auto">
+    <div className="hero-in fixed bottom-5 right-5 z-40 md:bottom-8 md:right-8">
       <div
-        id="hero-map"
+        id="map-panel"
         role="region"
         aria-label="Map to Miracle Breed Assembly"
         inert={!open}
-        className={`absolute bottom-full left-0 mb-4 w-[min(calc(100vw-3rem),380px)] origin-bottom-left overflow-hidden rounded-3xl bg-white text-char shadow-2xl transition duration-300 md:left-auto md:right-0 md:origin-bottom-right ${open ? "translate-y-0 scale-100 opacity-100" : "pointer-events-none translate-y-3 scale-95 opacity-0"}`}
+        className={`absolute bottom-full right-0 mb-4 w-[min(calc(100vw-2.5rem),380px)] origin-bottom-right overflow-hidden rounded-3xl bg-white text-char shadow-2xl transition duration-300 ${open ? "translate-y-0 scale-100 opacity-100" : "pointer-events-none translate-y-3 scale-95 opacity-0"}`}
       >
         <div className="flex items-center justify-between gap-4 py-3 pl-5 pr-3">
           <div className="min-w-0">
@@ -300,29 +330,35 @@ function MapToggle() {
       <button
         onClick={toggle}
         aria-expanded={open}
-        aria-controls="hero-map"
-        className="flex items-center gap-3 rounded-full border border-white/40 bg-white/15 py-2 pl-6 pr-2 text-sm font-semibold backdrop-blur-md transition hover:bg-white/25"
+        aria-controls="map-panel"
+        aria-label={open ? "Close map" : "Open map and directions"}
+        className="grid size-14 place-items-center rounded-full bg-pin text-white shadow-xl transition-transform duration-300 hover:scale-105 active:scale-95"
       >
-        {open ? "Close map" : "View map"}
-        <span className="grid size-9 place-items-center rounded-full bg-pin text-white">
-          {open ? (
-            <X size={16} />
-          ) : (
-            <Navigation size={16} fill="currentColor" />
-          )}
-        </span>
+        {open ? <X size={22} /> : <Navigation size={22} fill="currentColor" />}
       </button>
     </div>
   );
 }
 
+type PinKey = "who" | "min";
+type Pin = { st: ScrollTrigger | null; stops: number[] };
+
 export default function Landing() {
   const root = useRef<HTMLDivElement>(null);
   const bg = useRef<HTMLDivElement>(null);
   const row = useRef<HTMLDivElement>(null);
-  const hST = useRef<ScrollTrigger | null>(null); // the pinned horizontal scroll
-  const stops = useRef<number[]>([0]); // progress value of each card position
+  const minRow = useRef<HTMLDivElement>(null);
+  // The two pinned horizontal scrollers: their ScrollTrigger and the progress value of each card position
+  const pins = useRef<Record<PinKey, Pin>>({
+    who: { st: null, stops: [0] },
+    min: { st: null, stops: [0] },
+  });
   const lenisRef = useRef<Lenis | null>(null);
+  const menuTl = useRef<gsap.core.Timeline | null>(null);
+  const motionTl = useRef<gsap.core.Timeline | null>(null);
+  const motionBtn = useRef<HTMLButtonElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [motionOpen, setMotionOpen] = useState(false);
   const { ask, enable } = useTilt(bg);
 
   /* Smooth, inertial scrolling (Lenis), driven by GSAP's ticker so ScrollTrigger stays in sync */
@@ -331,18 +367,19 @@ export default function Landing() {
     const lenis = new Lenis({ lerp: 0.09, smoothWheel: true });
     lenisRef.current = lenis;
 
-    // After the person stops scrolling inside the pinned section, settle on a card
+    // After the person stops scrolling inside a pinned section, settle on a card
     let idle = 0;
     const snapToCard = () => {
-      const st = hST.current;
-      if (!st) return;
       const y = lenis.scroll;
-      if (y <= st.start || y >= st.end) return; // outside the pin
-      const p = (y - st.start) / (st.end - st.start);
-      const target =
-        st.start + gsap.utils.snap(stops.current, p) * (st.end - st.start);
-      if (Math.abs(target - y) > 2)
-        lenis.scrollTo(target, { duration: 0.6, easing: easeOut });
+      for (const { st, stops } of Object.values(pins.current)) {
+        if (!st || y <= st.start || y >= st.end) continue;
+        const p = (y - st.start) / (st.end - st.start);
+        const target =
+          st.start + gsap.utils.snap(stops, p) * (st.end - st.start);
+        if (Math.abs(target - y) > 2)
+          lenis.scrollTo(target, { duration: 0.6, easing: easeOut });
+        return;
+      }
     };
     lenis.on("scroll", () => {
       ScrollTrigger.update();
@@ -362,8 +399,191 @@ export default function Landing() {
     };
   }, []);
 
+  /* Mobile menu: a circle opens from the burger, the links rise in one by one */
+  useEffect(() => {
+    const ctx = gsap.context(() => {
+      const origin = "calc(100% - 2.75rem) 2.75rem";
+      menuTl.current = gsap
+        .timeline({ paused: true })
+        .set(".menu-panel", { visibility: "visible" })
+        .fromTo(
+          ".menu-panel",
+          { clipPath: `circle(0vmax at ${origin})` },
+          {
+            clipPath: `circle(150vmax at ${origin})`,
+            duration: 0.8,
+            ease: "power3.inOut",
+          },
+          0,
+        )
+        .fromTo(
+          ".menu-link",
+          { yPercent: 110 },
+          { yPercent: 0, duration: 0.7, stagger: 0.06, ease: "expo.out" },
+          0.3,
+        )
+        .fromTo(
+          ".menu-foot",
+          { opacity: 0, y: 20 },
+          { opacity: 1, y: 0, duration: 0.5, ease: "power2.out" },
+          0.6,
+        );
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches)
+        menuTl.current.timeScale(20);
+    }, root);
+    return () => {
+      ctx.revert();
+      menuTl.current = null;
+    };
+  }, []);
+  useEffect(() => {
+    const tl = menuTl.current;
+    if (!tl) return;
+    if (menuOpen) tl.timeScale(1).play();
+    else tl.timeScale(1.6).reverse();
+  }, [menuOpen]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setMenu(false);
+    const wide = matchMedia("(min-width: 768px)");
+    const onWide = () => wide.matches && setMenu(false);
+    window.addEventListener("keydown", esc);
+    wide.addEventListener("change", onWide);
+    return () => {
+      window.removeEventListener("keydown", esc);
+      wide.removeEventListener("change", onWide);
+    };
+  }, [menuOpen]);
+
+  /* "Enable motion" pop-up. Only phones and tablets that ask permission for motion
+     sensors (iPhone, iPad) ever see it, and only once per visit. */
+  useEffect(() => {
+    const ctx = gsap.context(() => {
+      motionTl.current = gsap
+        .timeline({ paused: true })
+        .set(".motion-modal", { visibility: "visible" })
+        .fromTo(
+          ".motion-back",
+          { opacity: 0 },
+          { opacity: 1, duration: 0.35 },
+          0,
+        )
+        .fromTo(
+          ".motion-card",
+          { y: 48, scale: 0.9, opacity: 0 },
+          { y: 0, scale: 1, opacity: 1, duration: 0.6, ease: "back.out(1.7)" },
+          0.05,
+        )
+        .fromTo(
+          ".motion-in",
+          { y: 14, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            stagger: 0.07,
+            duration: 0.4,
+            ease: "power2.out",
+          },
+          0.25,
+        );
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches)
+        motionTl.current.timeScale(20);
+    }, root);
+    return () => {
+      ctx.revert();
+      motionTl.current = null;
+    };
+  }, []);
+  useEffect(() => {
+    const tl = motionTl.current;
+    if (!tl) return;
+    if (!motionOpen) {
+      tl.timeScale(1.6).reverse();
+      return;
+    }
+    tl.timeScale(1).play();
+    const focus = window.setTimeout(() => motionBtn.current?.focus(), 350);
+    // The phone icon tilts back and forth to show what the effect does
+    const ctx = gsap.context(() => {
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+        gsap.fromTo(
+          ".motion-ico",
+          { rotate: -14 },
+          {
+            rotate: 14,
+            duration: 0.9,
+            yoyo: true,
+            repeat: -1,
+            ease: "sine.inOut",
+          },
+        );
+    }, root);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && closeMotion();
+    window.addEventListener("keydown", esc);
+    return () => {
+      clearTimeout(focus);
+      ctx.revert();
+      window.removeEventListener("keydown", esc);
+    };
+  }, [motionOpen]);
+  useEffect(() => {
+    if (!ask) return;
+    try {
+      if (sessionStorage.getItem("motion-asked")) return;
+    } catch {}
+    const id = window.setTimeout(() => setMotionOpen(true), 3800); // after the intro has played
+    return () => clearTimeout(id);
+  }, [ask]);
+
+  const closeMotion = () => {
+    setMotionOpen(false);
+    try {
+      sessionStorage.setItem("motion-asked", "1");
+    } catch {}
+  };
+  const allowMotion = async () => {
+    try {
+      await enable(); // must run from a tap: iOS refuses otherwise
+    } catch {}
+    closeMotion();
+  };
+
+  const setMenu = (open: boolean) => {
+    setMenuOpen(open);
+    const l = lenisRef.current;
+    if (open) l?.stop();
+    else l?.start();
+    // Without Lenis (reduced motion) fall back to plain overflow
+    document.documentElement.style.overflow = open && !l ? "hidden" : "";
+  };
+
   /* Intro + scroll animations */
   useEffect(() => {
+    // Reveals are driven by what is really on screen (IntersectionObserver), not by
+    // scroll maths, so they stay correct inside and after the pinned sections.
+    const watchers = new Map<Element, gsap.core.Timeline>();
+    const observers = new Map<number, IntersectionObserver>();
+    const watch = (target: Element, tl: gsap.core.Timeline, th = 0.01) => {
+      let io = observers.get(th);
+      if (!io) {
+        io = new IntersectionObserver(
+          (entries) => {
+            for (const en of entries) {
+              const t = watchers.get(en.target);
+              if (!t) continue;
+              if (!en.isIntersecting)
+                t.pause(0); // fully out of view: ready to replay
+              else if (en.intersectionRatio >= th) t.play();
+            }
+          },
+          { threshold: [0, th] },
+        );
+        observers.set(th, io);
+      }
+      watchers.set(target, tl);
+      io.observe(target);
+    };
+
     const ctx = gsap.context(() => {
       if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
         gsap.set(".ld", { display: "none" });
@@ -429,68 +649,74 @@ export default function Landing() {
         },
       });
 
-      // 2b. Who-we-are: the page scrolls down, the cards travel sideways.
-      // Created before the triggers below it so pin spacing is counted.
-      const rowEl = row.current!;
-      const cardEls = () =>
-        Array.from(rowEl.querySelectorAll<HTMLElement>(".who-card"));
-      const padOf = (side: "paddingLeft" | "paddingRight") =>
-        parseFloat(getComputedStyle(rowEl)[side]) || 0;
-      const maxX = () => {
-        const c = cardEls();
-        const last = c[c.length - 1];
-        return Math.max(
-          0,
-          last.offsetLeft +
-            last.offsetWidth +
-            padOf("paddingRight") -
-            rowEl.clientWidth,
-        );
-      };
-      // The row stops being a native scroller and gets moved by GSAP instead
-      gsap.set(rowEl, { overflowX: "visible", scrollSnapType: "none" });
-      let whoIn: gsap.core.Timeline | undefined; // headline + cards reveal, built in step 5
-      const h = gsap.to(rowEl, {
-        x: () => -maxX(),
-        ease: "none",
-        scrollTrigger: {
-          trigger: ".who-sec",
-          start: "top top",
-          end: () => "+=" + Math.max(maxX(), 1),
-          pin: true,
-          scrub: true, // Lenis already smooths the scroll, so no extra lag here
-          anticipatePin: 1,
-          invalidateOnRefresh: true,
-          // Safety net: whatever happened before, the section's content is
-          // revealed the moment it pins.
-          onEnter: () => whoIn?.play(),
-          onEnterBack: () => whoIn?.play(),
-          onRefresh: () => {
-            const m = maxX();
-            const raw = cardEls().map((c) =>
-              m > 0
-                ? Math.min(
-                    1,
-                    Math.max(0, (c.offsetLeft - padOf("paddingLeft")) / m),
-                  )
-                : 0,
-            );
-            const unique = new Set(
-              [...raw, 1].map((v) => Math.round(v * 1000) / 1000),
-            );
-            stops.current = [...unique].sort((a, b) => a - b);
+      // 3. Pinned horizontal scrollers (Who we are, Ministries): the page
+      // scrolls down, the cards travel sideways. Pins refresh first
+      // (refreshPriority) so everything below them counts their spacing.
+      const makePin = (
+        key: PinKey,
+        sec: string,
+        rowEl: HTMLElement,
+        priority: number,
+      ) => {
+        const cardEls = () =>
+          Array.from(rowEl.querySelectorAll<HTMLElement>(".hcard"));
+        const padOf = (side: "paddingLeft" | "paddingRight") =>
+          parseFloat(getComputedStyle(rowEl)[side]) || 0;
+        const maxX = () => {
+          const c = cardEls();
+          const last = c[c.length - 1];
+          return Math.max(
+            0,
+            last.offsetLeft +
+              last.offsetWidth +
+              padOf("paddingRight") -
+              rowEl.clientWidth,
+          );
+        };
+        // The row stops being a native scroller and gets moved by GSAP instead
+        gsap.set(rowEl, { overflowX: "visible", scrollSnapType: "none" });
+        const tween = gsap.to(rowEl, {
+          x: () => -maxX(),
+          ease: "none",
+          scrollTrigger: {
+            trigger: sec,
+            start: "top top",
+            end: () => "+=" + Math.max(maxX(), 1),
+            pin: true,
+            scrub: true, // Lenis already smooths the scroll, so no extra lag here
+            anticipatePin: 1,
+            invalidateOnRefresh: true,
+            refreshPriority: priority,
+            onRefresh: () => {
+              const m = maxX();
+              const raw = cardEls().map((c) =>
+                m > 0
+                  ? Math.min(
+                      1,
+                      Math.max(0, (c.offsetLeft - padOf("paddingLeft")) / m),
+                    )
+                  : 0,
+              );
+              const unique = new Set(
+                [...raw, 1].map((v) => Math.round(v * 1000) / 1000),
+              );
+              pins.current[key].stops = [...unique].sort((a, b) => a - b);
+            },
           },
-        },
-      });
-      hST.current = h.scrollTrigger ?? null;
+        });
+        pins.current[key].st = tween.scrollTrigger ?? null;
+        return tween;
+      };
+      const whoTween = makePin("who", ".who-sec", row.current!, 2);
+      makePin("min", ".min-sec", minRow.current!, 1);
 
-      // 3. Image curtain opens + inner zoom settles (replays)
+      // 4. Sermon image curtain opens + inner zoom settles as its card slides in (replays)
       gsap.utils.toArray<HTMLElement>("[data-clip]").forEach((el) => {
         gsap
           .timeline({
             scrollTrigger: {
               trigger: el,
-              containerAnimation: h,
+              containerAnimation: whoTween,
               start: "left 90%",
               toggleActions: replay,
             },
@@ -508,68 +734,38 @@ export default function Landing() {
           );
       });
 
-      // 4. Headline character reveals (replays). The pinned section's own
-      // headline is revealed in step 5, together with its cards.
+      // 5. Headline character reveals (replay when scrolled back into view)
       gsap.utils.toArray<HTMLElement>(".split").forEach((el) => {
-        if (el.closest(".who-sec")) return;
-        gsap.fromTo(
-          el.querySelectorAll(".ch"),
-          { yPercent: 110 },
-          {
-            yPercent: 0,
-            duration: 0.9,
-            stagger: 0.02,
-            ease: "expo.out",
-            scrollTrigger: {
-              trigger: el,
-              start: "top 85%",
-              toggleActions: replay,
-            },
-          },
-        );
+        if (el.closest(".who-sec, .min-sec")) return; // those reveal with their cards below
+        const tl = gsap
+          .timeline({ paused: true })
+          .fromTo(
+            el.querySelectorAll(".ch"),
+            { yPercent: 110 },
+            { yPercent: 0, duration: 0.9, stagger: 0.02, ease: "expo.out" },
+          );
+        watch(el.closest("h2, p") ?? el, tl);
       });
 
-      // 5. Who-we-are: the headline letters and the cards reveal together.
-      // One trigger on the section itself (a block element that is always
-      // measurable), instead of one on the inline headline and one on the row.
-      // It never resets while pinned, only when you scroll back above it.
-      whoIn = gsap
-        .timeline({
-          scrollTrigger: {
-            trigger: ".who-sec",
-            start: "top 80%",
-            toggleActions: "play none none reset",
-          },
-        })
-        .fromTo(
-          ".who-sec .split .ch",
-          { yPercent: 110 },
-          { yPercent: 0, duration: 0.9, stagger: 0.02, ease: "expo.out" },
-        )
-        .fromTo(
-          ".who-card",
-          { y: 60, opacity: 0 },
-          { y: 0, opacity: 1, stagger: 0.12, duration: 1, ease: "expo.out" },
-          0.25,
-        );
-
-      // 6. Ministry cards rise in a scrubbed stagger (scrub already runs both ways)
-      gsap.fromTo(
-        ".mini",
-        { yPercent: 40, opacity: 0 },
-        {
-          yPercent: 0,
-          opacity: 1,
-          stagger: 0.15,
-          ease: "none",
-          scrollTrigger: {
-            trigger: ".mini-wrap",
-            start: "top 80%",
-            end: "top 25%",
-            scrub: true,
-          },
-        },
-      );
+      // 6. Who we are + Ministries: headline letters and cards reveal together
+      const secIn = (sel: string) =>
+        gsap
+          .timeline({ paused: true })
+          .fromTo(
+            `${sel} .split .ch`,
+            { yPercent: 110 },
+            { yPercent: 0, duration: 0.9, stagger: 0.02, ease: "expo.out" },
+          )
+          .fromTo(
+            `${sel} .hcard`,
+            { y: 60, opacity: 0 },
+            { y: 0, opacity: 1, stagger: 0.12, duration: 1, ease: "expo.out" },
+            0.25,
+          );
+      for (const sel of [".who-sec", ".min-sec"]) {
+        const el = root.current?.querySelector(sel);
+        if (el) watch(el, secIn(sel), 0.3);
+      }
 
       // 7. Marquee speeds up with scroll velocity
       const mq = gsap.to(".mq", {
@@ -585,9 +781,20 @@ export default function Landing() {
         },
       });
     }, root);
+
+    // Re-measure once fonts and images have settled
+    let alive = true;
+    const refresh = () => alive && ScrollTrigger.refresh();
+    document.fonts?.ready.then(refresh);
+    window.addEventListener("load", refresh);
+
     return () => {
+      alive = false;
+      window.removeEventListener("load", refresh);
+      observers.forEach((o) => o.disconnect());
       ctx.revert();
-      hST.current = null;
+      pins.current.who.st = null;
+      pins.current.min.st = null;
     };
   }, []);
 
@@ -631,20 +838,31 @@ export default function Landing() {
     return () => undo.forEach((f) => f());
   }, []);
 
-  /* Who-we-are cards: lift, tilt toward the cursor, glow that follows it,
-     icon pop and arrow nudge (mouse devices only) */
+  /* Cards (Who we are + Ministries): lift, glow, icon pop, arrow nudge, image zoom.
+     Mouse devices get it on hover (plus tilt toward the cursor). On phones the
+     card nearest the centre of the screen gets the same treatment. */
   useEffect(() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    if (!matchMedia("(hover: hover)").matches) return;
-    const cards = root.current?.querySelectorAll<HTMLElement>(".who-card");
-    if (!cards) return;
+    const fine = matchMedia("(hover: hover)").matches;
+    const cards = Array.from(
+      root.current?.querySelectorAll<HTMLElement>(".hcard") ?? [],
+    );
 
+    const flat = "0 0 0 0 rgba(0,0,0,0)";
+    const api = new Map<
+      HTMLElement,
+      { enter: () => void; leave: () => void }
+    >();
     const undo: (() => void)[] = [];
+
     cards.forEach((card) => {
       const ico = card.querySelector<HTMLElement>("[data-ico]");
+      const flip = ico?.hasAttribute("data-flip");
       const arrow = card.querySelector<HTMLElement>("[data-arrow]");
       const glow = card.querySelector<HTMLElement>("[data-glow]");
-      const media = card.querySelector<HTMLElement>("[data-clip]");
+      const media = card.querySelector<HTMLElement>(
+        "[data-clip], [data-media]",
+      );
       const rx = gsap.quickTo(card, "rotationX", {
         duration: 0.5,
         ease: "power3",
@@ -653,11 +871,9 @@ export default function Landing() {
         duration: 0.5,
         ease: "power3",
       });
-      const flat = "0 0 0 0 rgba(0,0,0,0)";
       gsap.set(card, { transformPerspective: 900, boxShadow: flat });
 
-      const enter = (e: PointerEvent) => {
-        if (e.pointerType !== "mouse") return;
+      const enter = () => {
         gsap.to(card, {
           y: -10,
           boxShadow: "0 28px 50px -18px rgba(0,0,0,.32)",
@@ -667,8 +883,7 @@ export default function Landing() {
         });
         if (ico)
           gsap.to(ico, {
-            backgroundColor: "#141414",
-            color: "#ffffff",
+            ...(flip ? { backgroundColor: "#141414", color: "#ffffff" } : {}),
             scale: 1.12,
             rotate: -10,
             duration: 0.5,
@@ -693,16 +908,6 @@ export default function Landing() {
             overwrite: "auto",
           });
       };
-      const move = (e: PointerEvent) => {
-        if (e.pointerType !== "mouse") return;
-        const r = card.getBoundingClientRect();
-        const px = (e.clientX - r.left) / r.width;
-        const py = (e.clientY - r.top) / r.height;
-        card.style.setProperty("--mx", `${px * 100}%`);
-        card.style.setProperty("--my", `${py * 100}%`);
-        rx(-(py - 0.5) * 8);
-        ry((px - 0.5) * 8);
-      };
       const leave = () => {
         rx(0);
         ry(0);
@@ -715,8 +920,7 @@ export default function Landing() {
         });
         if (ico)
           gsap.to(ico, {
-            backgroundColor: "#f4f4f4",
-            color: "#141414",
+            ...(flip ? { backgroundColor: "#f4f4f4", color: "#141414" } : {}),
             scale: 1,
             rotate: 0,
             duration: 0.45,
@@ -741,18 +945,79 @@ export default function Landing() {
             overwrite: "auto",
           });
       };
+      api.set(card, { enter, leave });
 
-      card.addEventListener("pointerenter", enter);
-      card.addEventListener("pointermove", move);
-      card.addEventListener("pointerleave", leave);
+      if (fine) {
+        const onEnter = (e: PointerEvent) =>
+          e.pointerType === "mouse" && enter();
+        const onMove = (e: PointerEvent) => {
+          if (e.pointerType !== "mouse") return;
+          const r = card.getBoundingClientRect();
+          const px = (e.clientX - r.left) / r.width;
+          const py = (e.clientY - r.top) / r.height;
+          card.style.setProperty("--mx", `${px * 100}%`);
+          card.style.setProperty("--my", `${py * 100}%`);
+          rx(-(py - 0.5) * 8);
+          ry((px - 0.5) * 8);
+        };
+        card.addEventListener("pointerenter", onEnter);
+        card.addEventListener("pointermove", onMove);
+        card.addEventListener("pointerleave", leave);
+        undo.push(() => {
+          card.removeEventListener("pointerenter", onEnter);
+          card.removeEventListener("pointermove", onMove);
+          card.removeEventListener("pointerleave", leave);
+        });
+      }
       undo.push(() => {
-        card.removeEventListener("pointerenter", enter);
-        card.removeEventListener("pointermove", move);
-        card.removeEventListener("pointerleave", leave);
         gsap.killTweensOf([card, ico, arrow, glow, media].filter(Boolean));
         gsap.set(card, { clearProps: "boxShadow" });
       });
     });
+
+    if (!fine) {
+      // Touch: the card closest to the middle of the screen is "focused"
+      let focused: HTMLElement | null = null;
+      let raf = 0;
+      const pick = () => {
+        raf = 0;
+        const vh = innerHeight;
+        const mid = innerWidth / 2;
+        let best: HTMLElement | null = null;
+        let bestD = Infinity;
+        const secs =
+          root.current?.querySelectorAll<HTMLElement>(".who-sec, .min-sec");
+        for (const sec of Array.from(secs ?? [])) {
+          const r = sec.getBoundingClientRect();
+          if (Math.min(r.bottom, vh) - Math.max(r.top, 0) < vh * 0.5) continue;
+          for (const c of Array.from(
+            sec.querySelectorAll<HTMLElement>(".hcard"),
+          )) {
+            const cr = c.getBoundingClientRect();
+            const d = Math.abs(cr.left + cr.width / 2 - mid);
+            if (d < bestD) {
+              bestD = d;
+              best = c;
+            }
+          }
+        }
+        if (best === focused) return;
+        if (focused) api.get(focused)?.leave();
+        focused = best;
+        if (focused) api.get(focused)?.enter();
+      };
+      const onScroll = () => {
+        if (!raf) raf = requestAnimationFrame(pick);
+      };
+      window.addEventListener("scroll", onScroll, { passive: true });
+      ScrollTrigger.addEventListener("refresh", onScroll);
+      onScroll();
+      undo.push(() => {
+        cancelAnimationFrame(raf);
+        window.removeEventListener("scroll", onScroll);
+        ScrollTrigger.removeEventListener("refresh", onScroll);
+      });
+    }
     return () => undo.forEach((f) => f());
   }, []);
 
@@ -768,8 +1033,13 @@ export default function Landing() {
       const target = id === "#" ? 0 : document.querySelector(id);
       if (target === null) return;
       e.preventDefault();
-      // The pinned section lives inside a spacer, so aim for where its pin starts
-      const pin = id === "#about" ? hST.current : null;
+      // The pinned sections live inside spacers, so aim for where their pin starts
+      const pin =
+        id === "#about"
+          ? pins.current.who.st
+          : id === "#ministries"
+            ? pins.current.min.st
+            : null;
       lenisRef.current?.scrollTo(pin ? pin.start : (target as HTMLElement), {
         duration: 1.4,
         easing: easeInOut,
@@ -779,40 +1049,57 @@ export default function Landing() {
     return () => document.removeEventListener("click", onClick);
   }, []);
 
-  const scrollRow = (dir: number) => {
-    const st = hST.current;
+  const scrollRow = (key: PinKey, dir: number) => {
+    const { st, stops } = pins.current[key];
     if (!st) {
       // Reduced motion: the row is a normal scrollable strip
-      row.current?.scrollBy({ left: dir * 350, behavior: "smooth" });
+      (key === "who" ? row : minRow).current?.scrollBy({
+        left: dir * 350,
+        behavior: "smooth",
+      });
       return;
     }
     // The cards are driven by page scroll, so move the page to the next card stop
-    const s = stops.current;
     const p = st.progress;
     const eps = 0.001;
     const to =
       dir > 0
-        ? (s.find((v) => v > p + eps) ?? s[s.length - 1])
-        : ([...s].reverse().find((v) => v < p - eps) ?? s[0]);
+        ? (stops.find((v) => v > p + eps) ?? stops[stops.length - 1])
+        : ([...stops].reverse().find((v) => v < p - eps) ?? stops[0]);
     const y = st.start + to * (st.end - st.start);
     if (lenisRef.current)
       lenisRef.current.scrollTo(y, { duration: 0.9, easing: easeInOut });
     else window.scrollTo({ top: y, behavior: "smooth" });
   };
 
-  const pill = "rounded-full border border-ink/15 px-3 py-1 text-xs";
-  const cardSize =
-    "who-card w-[78%] shrink-0 snap-start rounded-3xl sm:w-[330px]";
+  const arrows = (key: PinKey) => (
+    <div className="hidden gap-2 md:flex">
+      {[-1, 1].map((d) => (
+        <button
+          key={d}
+          onClick={() => scrollRow(key, d)}
+          aria-label={d < 0 ? "Previous" : "Next"}
+          className="grid size-11 place-items-center rounded-full bg-white transition hover:bg-char hover:text-white"
+        >
+          {d < 0 ? <ArrowLeft size={18} /> : <ArrowRight size={18} />}
+        </button>
+      ))}
+    </div>
+  );
+
+  const cardSize = "hcard w-[78%] shrink-0 snap-start rounded-3xl sm:w-[330px]";
+  const rowClass =
+    "relative mt-8 flex max-h-105 min-h-60 flex-1 snap-x snap-mandatory scroll-pl-6 gap-5 overflow-x-auto px-6 pb-2 scrollbar-none md:mt-10 md:scroll-pl-12 md:px-12 [&::-webkit-scrollbar]:hidden";
 
   return (
     <div ref={root} className="overflow-x-clip">
       {/* Loader */}
-      <div className="ld fixed inset-0 z-50 grid place-items-center bg-char text-white">
+      <div className="ld fixed inset-0 z-70 grid place-items-center bg-char text-white">
         <div className="flex items-center gap-3">
           <img
-            src="/logo.png"
+            src={LOGO}
             alt=""
-            className="size-14 rounded-full bg-white p-1"
+            className="size-14 rounded-full object-cover"
           />
           <span className="font-display text-xl font-medium">
             Miracle Breed Assembly
@@ -823,8 +1110,91 @@ export default function Landing() {
         </span>
       </div>
 
+      {/* Mobile menu button: fixed, so you can open the menu from anywhere on the page */}
+      <button
+        type="button"
+        onClick={() => setMenu(!menuOpen)}
+        aria-expanded={menuOpen}
+        aria-controls="mobile-menu"
+        aria-label={menuOpen ? "Close menu" : "Open menu"}
+        className="hero-in fixed right-6 top-5 z-65 grid size-11 place-items-center rounded-full border border-white/25 bg-char/50 text-white shadow-lg backdrop-blur-md md:hidden"
+      >
+        <span className="relative block h-3.5 w-5">
+          <span
+            className={`absolute left-0 top-0 h-0.5 w-full rounded bg-current transition-transform duration-300 ${menuOpen ? "translate-y-1.5 rotate-45" : ""}`}
+          />
+          <span
+            className={`absolute bottom-0 left-0 h-0.5 w-full rounded bg-current transition-transform duration-300 ${menuOpen ? "-translate-y-1.5 -rotate-45" : ""}`}
+          />
+        </span>
+      </button>
+
+      {/* Mobile menu */}
+      <div
+        id="mobile-menu"
+        aria-hidden={!menuOpen}
+        inert={!menuOpen}
+        style={{ visibility: "hidden" }}
+        className="menu-panel fixed inset-0 z-60 flex flex-col bg-char/60 text-white backdrop-blur-2xl backdrop-saturate-150 md:hidden"
+      >
+        <div className="px-6 py-5">
+          <img
+            src={LOGO}
+            alt=""
+            className="size-11 rounded-full object-cover"
+          />
+        </div>
+        <nav
+          aria-label="Mobile"
+          className="flex flex-1 flex-col justify-center px-6"
+        >
+          <ul>
+            {menuItems.map(([label, id], i) => (
+              <li
+                key={label}
+                className="overflow-hidden border-b border-white/15"
+              >
+                <a
+                  href={`#${id}`}
+                  onClick={() => setMenu(false)}
+                  className="menu-link flex items-center justify-between py-4 text-4xl font-medium tracking-tight"
+                >
+                  <span className="flex items-baseline gap-4">
+                    <i className="text-xs font-normal not-italic tabular-nums text-white/40">
+                      {pad(i + 1)}
+                    </i>
+                    {label}
+                  </span>
+                  <ArrowUpRight size={22} className="text-white/40" />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <div className="menu-foot px-6 pb-8 pt-6">
+          <ul className="space-y-2 text-sm text-white/70">
+            {times.map(([a, b]) => (
+              <li key={a} className="flex justify-between">
+                <span>{a}</span>
+                <span className="text-gold">{b}</span>
+              </li>
+            ))}
+          </ul>
+          <a
+            href="#visit"
+            onClick={() => setMenu(false)}
+            className="mt-6 block rounded-full bg-white px-6 py-4 text-center text-sm font-semibold text-black"
+          >
+            Connect With Us
+          </a>
+        </div>
+      </div>
+
+      {/* Fixed map button */}
+      <MapFab />
+
       {/* Hero */}
-      <header className="hero relative flex min-h-[100svh] flex-col justify-between overflow-hidden bg-black text-white">
+      <header className="hero relative flex min-h-svh flex-col justify-between overflow-hidden bg-black text-white">
         {/* Tilted by gyroscope / pointer. The inner wrapper takes the scroll parallax. */}
         <div
           ref={bg}
@@ -837,16 +1207,16 @@ export default function Landing() {
               className="size-full object-cover grayscale contrast-125"
             />
           </div>
-          <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-black/60" />
+          <div className="absolute inset-0 bg-linear-to-t from-black/90 via-black/40 to-black/60" />
         </div>
 
         <nav className="hero-in relative z-10 flex items-center justify-between gap-4 px-6 py-5 md:px-12 md:py-8">
           <div className="flex items-center gap-8">
             <a href="#" className="shrink-0">
               <img
-                src="/logo.png"
+                src={LOGO}
                 alt=""
-                className="size-11 rounded-full bg-white p-1"
+                className="size-11 rounded-full object-cover"
               />
               <span className="sr-only">Miracle Breed Assembly home</span>
             </a>
@@ -898,20 +1268,22 @@ export default function Landing() {
             >
               Connect With Us
             </a>
+            {/* Keeps the chip clear of the fixed menu button on phones */}
+            <span aria-hidden className="size-11 md:hidden" />
           </div>
         </nav>
 
-        <div className="relative z-10 flex flex-col gap-10 px-6 pb-10 pt-20 md:flex-row md:items-end md:justify-between md:gap-12 md:px-12 md:pb-14">
+        <div className="relative z-10 px-6 pb-10 pt-20 md:px-12 md:pb-14">
           <div className="max-w-xl">
             <h1 className="text-5xl font-semibold leading-[1.05] tracking-tight md:text-6xl">
               <Split t="Where faith meets miracles" />
             </h1>
-            <p className="hero-in mt-6 max-w-md text-base leading-relaxed text-white/85 md:text-lg">
+            <p className="hero-in mt-2 max-w-md text-base leading-relaxed text-white/85 md:text-lg">
               Wherever you are on your journey, you are welcome here. Whether
               you are seeking answers or looking for community, join us this
               Sunday at 8:00 AM.
             </p>
-            <div className="mt-8 flex gap-3 md:mt-10 md:gap-4">
+            <div className="mt-4 flex gap-3 md:mt-6 md:gap-4">
               <a
                 href="#visit"
                 data-magnet
@@ -928,14 +1300,13 @@ export default function Landing() {
               </a>
             </div>
           </div>
-          <MapToggle />
         </div>
       </header>
 
       {/* Who we are */}
       <section
         id="about"
-        className="who-sec flex h-[100svh] flex-col justify-center overflow-hidden bg-mist py-10 text-char md:py-14"
+        className="who-sec flex h-svh flex-col justify-center overflow-hidden bg-mist py-10 text-char md:py-14"
       >
         <div className="flex shrink-0 items-end justify-between gap-6 px-6 md:px-12">
           <div>
@@ -949,24 +1320,10 @@ export default function Landing() {
               />
             </h2>
           </div>
-          <div className="hidden gap-2 md:flex">
-            {[-1, 1].map((d) => (
-              <button
-                key={d}
-                onClick={() => scrollRow(d)}
-                aria-label={d < 0 ? "Previous" : "Next"}
-                className="grid size-11 place-items-center rounded-full bg-white transition hover:bg-char hover:text-white"
-              >
-                {d < 0 ? <ArrowLeft size={18} /> : <ArrowRight size={18} />}
-              </button>
-            ))}
-          </div>
+          {arrows("who")}
         </div>
 
-        <div
-          ref={row}
-          className="who-row relative mt-8 flex max-h-[420px] min-h-[240px] flex-1 snap-x snap-mandatory scroll-pl-6 gap-5 overflow-x-auto px-6 pb-2 [scrollbar-width:none] md:mt-10 md:scroll-pl-12 md:px-12 [&::-webkit-scrollbar]:hidden"
-        >
+        <div ref={row} className={`who-row ${rowClass}`}>
           {about.map(({ Icon, name, text, tag, img, href }) =>
             img ? (
               <a
@@ -976,16 +1333,16 @@ export default function Landing() {
               >
                 <div data-clip className="absolute inset-0">
                   <img
-                    src={`/images/${img}.jpg`}
+                    src={`/hero.jpg`} // swap for `/images/${img}.jpg` once the sermon photo is in /public/images
                     alt=""
                     className="size-full object-cover"
                   />
                 </div>
-                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/20" />
+                <div className="absolute inset-0 bg-linear-to-t from-black/70 via-transparent to-black/20" />
                 <img
-                  src="/logo.png"
+                  src={LOGO}
                   alt=""
-                  className="absolute left-6 top-6 size-11 rounded-full bg-white p-1"
+                  className="absolute left-6 top-6 size-11 rounded-full object-cover"
                 />
                 <span className="absolute left-1/2 top-1/2 grid size-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white/25 backdrop-blur-md transition group-hover:scale-110">
                   <Play size={18} fill="currentColor" />
@@ -1013,6 +1370,7 @@ export default function Landing() {
                 <div>
                   <span
                     data-ico
+                    data-flip
                     className="grid size-11 place-items-center rounded-full bg-mist"
                   >
                     {Icon && <Icon size={18} />}
@@ -1058,36 +1416,61 @@ export default function Landing() {
         </div>
       </div>
 
-      {/* Ministries */}
+      {/* Ministries: same pinned sideways scroll as Who we are */}
       <section
         id="ministries"
-        className="mx-3 mt-20 rounded-[2rem] bg-paper px-5 py-24 md:px-12"
+        className="min-sec flex h-svh flex-col justify-center overflow-hidden bg-paper/70 py-10 text-ink md:py-14"
       >
-        <div className="text-center">
-          <span className={pill}>Ministries</span>
-          <h2 className="font-display mx-auto mt-6 max-w-2xl text-4xl font-medium md:text-5xl">
-            <Split className="split" t="Faith that grows and serves together" />
-          </h2>
+        <div className="flex shrink-0 items-end justify-between gap-6 px-6 md:px-12">
+          <div>
+            <span className="text-xs uppercase tracking-wider text-ink/55">
+              Ministries
+            </span>
+            <h2 className="font-display mt-5 max-w-2xl text-4xl font-medium leading-[1.1] md:text-5xl">
+              <Split
+                className="split"
+                t="Faith that grows and serves together"
+              />
+            </h2>
+          </div>
+          {arrows("min")}
         </div>
-        <div className="mini-wrap mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {ministries.map(({ Icon, name, text, img }) => (
+
+        <div ref={minRow} className={`min-row ${rowClass}`}>
+          {ministries.map(({ Icon, name, text, img, tone }) => (
             <article
               key={name}
-              className="mini group relative aspect-[3/4] overflow-hidden rounded-3xl bg-ink"
+              className={`${cardSize} group relative overflow-hidden ${tone ?? "bg-ink text-white"}`}
             >
-              {/* The CSS transition lives on the image, never on the .mini card GSAP moves */}
-              <img
-                src={`/images/${img}.jpg`}
-                alt=""
-                className="absolute inset-0 size-full object-cover transition-transform duration-700 ease-out group-hover:scale-110"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-ink/85 to-transparent" />
-              <span className="absolute left-4 top-4 grid size-11 place-items-center rounded-full bg-gold text-ink">
+              {img && (
+                <>
+                  <div data-media className="absolute inset-0">
+                    <img
+                      src={`/images/${img}.jpg`}
+                      alt=""
+                      className="size-full object-cover"
+                      onError={(e) => (e.currentTarget.style.display = "none")}
+                    />
+                  </div>
+                  <div className="absolute inset-0 bg-linear-to-t from-ink/85 to-transparent" />
+                </>
+              )}
+              {!img && (
+                <Icon
+                  aria-hidden
+                  strokeWidth={1}
+                  className="absolute -bottom-6 -right-6 size-48 opacity-15"
+                />
+              )}
+              <span
+                data-ico
+                className={`absolute left-5 top-5 grid size-11 place-items-center rounded-full ${img ? "bg-gold text-ink" : "bg-white/25"}`}
+              >
                 <Icon size={20} />
               </span>
-              <div className="absolute inset-x-0 bottom-0 p-5 text-white">
+              <div className="absolute inset-x-0 bottom-0 p-5">
                 <h3 className="font-display text-xl font-medium">{name}</h3>
-                <p className="mt-1 text-sm text-white/75">{text}</p>
+                <p className="mt-1 text-sm opacity-75">{text}</p>
               </div>
             </article>
           ))}
@@ -1097,7 +1480,7 @@ export default function Landing() {
       {/* Visit + wordmark footer */}
       <footer
         id="visit"
-        className="mt-3 overflow-hidden rounded-t-[2rem] bg-ink p-6 pb-0 text-white md:p-12 md:pb-0"
+        className="mt-3 overflow-hidden rounded-t-4xl bg-ink p-6 pb-0 text-white md:p-12 md:pb-0"
       >
         <div className="grid gap-10 md:grid-cols-2">
           <h2 className="font-display text-4xl font-medium md:text-6xl">
@@ -1123,14 +1506,51 @@ export default function Landing() {
         </p>
       </footer>
 
-      {ask && (
-        <button
-          onClick={enable}
-          className="fixed right-5 top-24 z-40 flex items-center gap-2 rounded-full bg-white px-4 py-3 text-sm font-medium text-char shadow-lg md:hidden"
-        >
-          <Smartphone size={16} /> Enable motion
-        </button>
-      )}
+      {/* Enable motion pop-up */}
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="motion-title"
+        aria-hidden={!motionOpen}
+        inert={!motionOpen}
+        style={{ visibility: "hidden" }}
+        className="motion-modal fixed inset-0 z-80 grid place-items-center px-5"
+      >
+        <div
+          className="motion-back absolute inset-0 bg-black/55 backdrop-blur-sm"
+          onClick={closeMotion}
+        />
+        <div className="motion-card relative w-full max-w-sm rounded-3xl border border-white/40 bg-white/85 p-7 text-center text-char shadow-2xl backdrop-blur-xl">
+          <span className="motion-in mx-auto grid size-16 place-items-center rounded-full bg-char text-white">
+            <Smartphone size={28} className="motion-ico" />
+          </span>
+          <h2
+            id="motion-title"
+            className="motion-in mt-5 text-2xl font-semibold tracking-tight"
+          >
+            Bring the page to life
+          </h2>
+          <p className="motion-in mt-2 text-[15px] leading-relaxed text-char/70">
+            Tilt your phone and the photo at the top moves with you. This only
+            uses your phone&apos;s motion sensors. Nothing is recorded or sent
+            anywhere.
+          </p>
+          <button
+            ref={motionBtn}
+            onClick={allowMotion}
+            className="motion-in mt-6 w-full rounded-full bg-char px-6 py-4 text-sm font-semibold text-white"
+          >
+            Enable motion
+          </button>
+          <button
+            onClick={closeMotion}
+            className="motion-in mt-1 w-full rounded-full px-6 py-3 text-sm font-medium text-char/60"
+          >
+            Not now
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
+  
