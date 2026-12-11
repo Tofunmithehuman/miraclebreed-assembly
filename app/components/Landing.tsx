@@ -14,9 +14,11 @@ import {
   HandHeart,
   Heart,
   HeartHandshake,
+  Mail,
   MapPin,
   Music2,
   Navigation,
+  Phone,
   Play,
   Shield,
   Smartphone,
@@ -39,6 +41,8 @@ const MAP_QUERY = "Miracle Breed Assembly"; // replace with the full street addr
 const MAP_EMBED = `https://maps.google.com/maps?q=${encodeURIComponent(MAP_QUERY)}&z=15&output=embed`;
 const MAP_DIRECTIONS = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(MAP_QUERY)}`;
 const SERMON_URL = "#"; // paste your latest sermon link here
+const CONTACT = { email: "", phone: "", instagram: "" }; // fill in what you want shown in the footer. Empty ones are left out. Instagram is a full link.
+const SUBSCRIBE_URL = ""; // where the footer sign-up form sends the email (for example a Formspree or Mailchimp form endpoint)
 const SERVICE = { hour: 8, liveHours: 2, utcOffset: 1 }; // Sunday 8:00 AM, Lagos (UTC+1)
 
 const times = [
@@ -110,57 +114,77 @@ const about: About[] = [
   },
 ];
 
+const MINISTRY_BG = "/hero.jpg"; // placeholder photo used behind every ministry card for now
+
 type Ministry = {
   Icon: LucideIcon;
   name: string;
   text: string;
-  img?: string; // photo in /public/images/<img>.jpg (card falls back to its colour if missing)
-  tone?: string; // card colours when there is no photo
+  photo?: string; // give a ministry its own photo, e.g. photo: "choir" loads /public/images/choir.jpg
+  tint: string; // colour laid over the photo
 };
 const ministries: Ministry[] = [
   {
     Icon: Music2,
     name: "Worship & choir",
     text: "Lifting the name of Jesus in song.",
-    img: "choir",
+    tint: "bg-violet-600/70",
   },
   {
     Icon: HandHeart,
     name: "Prayer",
     text: "Standing in the gap for one another.",
-    img: "prayer",
+    tint: "bg-teal-600/70",
   },
   {
     Icon: Users,
     name: "Youth & children",
     text: "Raising the next generation in faith.",
-    img: "youth",
+    tint: "bg-rose-500/70",
   },
   {
     Icon: HeartHandshake,
     name: "Outreach",
     text: "Serving our community with love.",
-    img: "outreach",
+    tint: "bg-orange-600/70",
   },
   {
     Icon: Shield,
     name: "Men's fellowship",
     text: "Brothers sharpening one another in faith.",
-    tone: "bg-blue text-white",
+    tint: "bg-blue/75",
   },
   {
     Icon: Flower2,
     name: "Women's fellowship",
     text: "Sisters growing, praying and serving together.",
-    tone: "bg-leaf text-ink",
+    tint: "bg-leaf/75",
   },
   {
     Icon: Video,
     name: "Media & tech",
     text: "Carrying every service to those who cannot be here.",
-    tone: "bg-gold text-ink",
+    tint: "bg-gold/75",
   },
 ];
+
+const InstagramIcon = () => (
+  <svg
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden
+  >
+    <rect x="3" y="3" width="18" height="18" rx="5" />
+    <circle cx="12" cy="12" r="4" />
+    <circle cx="17.5" cy="6.5" r="0.6" fill="currentColor" />
+  </svg>
+);
 
 /* Splits text into per-character spans for the mask reveal */
 const Split = ({ t, className = "" }: { t: string; className?: string }) => (
@@ -359,6 +383,14 @@ export default function Landing() {
   const motionBtn = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [motionOpen, setMotionOpen] = useState(false);
+  // The current year is read after load, not during render, because Next.js
+  // prerenders this page and would freeze the date at build time.
+  const [year, setYear] = useState(2026);
+  const [email, setEmail] = useState("");
+  const [sub, setSub] = useState<
+    "idle" | "sending" | "done" | "error" | "unset"
+  >("idle");
+  useEffect(() => setYear(new Date().getFullYear()), []);
   const { ask, enable } = useTilt(bg);
 
   /* Smooth, inertial scrolling (Lenis), driven by GSAP's ticker so ScrollTrigger stays in sync */
@@ -767,6 +799,15 @@ export default function Landing() {
         if (el) watch(el, secIn(sel), 0.3);
       }
 
+      // 6b. Footer glow breathes slowly
+      gsap.to(".ft-glow", {
+        opacity: 0.65,
+        duration: 3.2,
+        yoyo: true,
+        repeat: -1,
+        ease: "sine.inOut",
+      });
+
       // 7. Marquee speeds up with scroll velocity
       const mq = gsap.to(".mq", {
         xPercent: -50,
@@ -863,6 +904,7 @@ export default function Landing() {
       const media = card.querySelector<HTMLElement>(
         "[data-clip], [data-media]",
       );
+      const illu = card.querySelector<HTMLElement>("[data-illu]");
       const rx = gsap.quickTo(card, "rotationX", {
         duration: 0.5,
         ease: "power3",
@@ -907,6 +949,15 @@ export default function Landing() {
             ease: "power3.out",
             overwrite: "auto",
           });
+        if (illu)
+          gsap.to(illu, {
+            rotate: 8,
+            scale: 1.1,
+            y: -8,
+            duration: 0.8,
+            ease: "power3.out",
+            overwrite: "auto",
+          });
       };
       const leave = () => {
         rx(0);
@@ -944,6 +995,15 @@ export default function Landing() {
             ease: "power3.out",
             overwrite: "auto",
           });
+        if (illu)
+          gsap.to(illu, {
+            rotate: 0,
+            scale: 1,
+            y: 0,
+            duration: 0.7,
+            ease: "power3.out",
+            overwrite: "auto",
+          });
       };
       api.set(card, { enter, leave });
 
@@ -970,7 +1030,9 @@ export default function Landing() {
         });
       }
       undo.push(() => {
-        gsap.killTweensOf([card, ico, arrow, glow, media].filter(Boolean));
+        gsap.killTweensOf(
+          [card, ico, arrow, glow, media, illu].filter(Boolean),
+        );
         gsap.set(card, { clearProps: "boxShadow" });
       });
     });
@@ -1071,6 +1133,61 @@ export default function Landing() {
       lenisRef.current.scrollTo(y, { duration: 0.9, easing: easeInOut });
     else window.scrollTo({ top: y, behavior: "smooth" });
   };
+
+  const subscribe = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!SUBSCRIBE_URL) return setSub("unset");
+    setSub("sending");
+    try {
+      const res = await fetch(SUBSCRIBE_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({ email }),
+      });
+      setSub(res.ok ? "done" : "error");
+      if (res.ok) setEmail("");
+    } catch {
+      setSub("error");
+    }
+  };
+
+  const social: { label: string; href: string; icon: React.ReactNode }[] = [
+    {
+      label: "Get directions",
+      href: MAP_DIRECTIONS,
+      icon: <Navigation size={16} />,
+    },
+    ...(CONTACT.email
+      ? [
+          {
+            label: "Email us",
+            href: `mailto:${CONTACT.email}`,
+            icon: <Mail size={16} />,
+          },
+        ]
+      : []),
+    ...(CONTACT.phone
+      ? [
+          {
+            label: "Call us",
+            href: `tel:${CONTACT.phone}`,
+            icon: <Phone size={16} />,
+          },
+        ]
+      : []),
+    ...(CONTACT.instagram
+      ? [
+          {
+            label: "Instagram",
+            href: CONTACT.instagram,
+            icon: <InstagramIcon />,
+          },
+        ]
+      : []),
+  ];
 
   const arrows = (key: PinKey) => (
     <div className="hidden gap-2 md:flex">
@@ -1419,14 +1536,14 @@ export default function Landing() {
       {/* Ministries: same pinned sideways scroll as Who we are */}
       <section
         id="ministries"
-        className="min-sec flex h-svh flex-col justify-center overflow-hidden bg-paper/70 py-10 text-ink md:py-14"
+        className="min-sec flex h-svh flex-col justify-center overflow-hidden bg-paper/70 py-10 text-char md:py-14"
       >
         <div className="flex shrink-0 items-end justify-between gap-6 px-6 md:px-12">
           <div>
-            <span className="text-xs uppercase tracking-wider text-ink/55">
+            <span className="text-xs uppercase tracking-wider text-char/55">
               Ministries
             </span>
-            <h2 className="font-display mt-5 max-w-2xl text-4xl font-medium leading-[1.1] md:text-5xl">
+            <h2 className="mt-5 max-w-2xl text-4xl font-normal leading-[1.1] md:text-5xl">
               <Split
                 className="split"
                 t="Faith that grows and serves together"
@@ -1437,73 +1554,191 @@ export default function Landing() {
         </div>
 
         <div ref={minRow} className={`min-row ${rowClass}`}>
-          {ministries.map(({ Icon, name, text, img, tone }) => (
+          {ministries.map(({ Icon, name, text, photo, tint }) => (
             <article
               key={name}
-              className={`${cardSize} group relative overflow-hidden ${tone ?? "bg-ink text-white"}`}
+              className={`${cardSize} group relative overflow-hidden bg-ink text-white`}
             >
-              {img && (
-                <>
-                  <div data-media className="absolute inset-0">
-                    <img
-                      src={`/images/${img}.jpg`}
-                      alt=""
-                      className="size-full object-cover"
-                      onError={(e) => (e.currentTarget.style.display = "none")}
-                    />
-                  </div>
-                  <div className="absolute inset-0 bg-linear-to-t from-ink/85 to-transparent" />
-                </>
-              )}
-              {!img && (
-                <Icon
-                  aria-hidden
-                  strokeWidth={1}
-                  className="absolute -bottom-6 -right-6 size-48 opacity-15"
+              <div data-media className="absolute inset-0">
+                <img
+                  src={photo ? `/images/${photo}.jpg` : MINISTRY_BG}
+                  alt=""
+                  className="size-full object-cover grayscale"
+                  onError={(e) => (e.currentTarget.style.display = "none")}
                 />
-              )}
+              </div>
+              <div className={`absolute inset-0 ${tint}`} />
+              {/* Large line illustration, drawn from the ministry's icon */}
+              <Icon
+                data-illu
+                aria-hidden
+                strokeWidth={1}
+                className="absolute -right-8 top-12 size-56 text-white opacity-20"
+              />
+              <div className="absolute inset-0 bg-linear-to-t from-black/70 via-black/10 to-transparent" />
               <span
                 data-ico
-                className={`absolute left-5 top-5 grid size-11 place-items-center rounded-full ${img ? "bg-gold text-ink" : "bg-white/25"}`}
+                className="absolute left-5 top-5 grid size-11 place-items-center rounded-full bg-white text-ink"
               >
                 <Icon size={20} />
               </span>
               <div className="absolute inset-x-0 bottom-0 p-5">
                 <h3 className="font-display text-xl font-medium">{name}</h3>
-                <p className="mt-1 text-sm opacity-75">{text}</p>
+                <p className="mt-1 text-sm text-white/80">{text}</p>
               </div>
             </article>
           ))}
         </div>
       </section>
 
-      {/* Visit + wordmark footer */}
+      {/* Footer: glowing call-to-action card, then the link columns */}
       <footer
         id="visit"
-        className="mt-3 overflow-hidden rounded-t-4xl bg-ink p-6 pb-0 text-white md:p-12 md:pb-0"
+        className="mt-3 rounded-t-4xl bg-char p-3 text-white md:p-4"
       >
-        <div className="grid gap-10 md:grid-cols-2">
-          <h2 className="font-display text-4xl font-medium md:text-6xl">
-            <Split
-              className="split"
-              t="Come as you are. There is a seat for you."
-            />
-          </h2>
-          <ul className="space-y-3 md:w-96 md:justify-self-end">
-            {times.map(([a, b]) => (
-              <li
-                key={a}
-                className="flex justify-between border-b border-white/15 pb-3"
-              >
-                <span>{a}</span>
-                <span className="text-gold">{b}</span>
-              </li>
-            ))}
-          </ul>
+        <div className="relative isolate overflow-hidden rounded-3xl ring-1 ring-white/5">
+          <div
+            aria-hidden
+            className="ft-glow absolute inset-0 -z-10"
+            style={{
+              background:
+                "radial-gradient(ellipse 65% 42% at 50% 108%, rgba(10,124,255,.9) 0%, rgba(27,111,181,.55) 45%, transparent 75%), linear-gradient(to top, rgba(27,111,181,.75) 0%, rgba(27,111,181,.28) 22%, transparent 55%)",
+            }}
+          />
+          <div className="mx-auto flex min-h-[26rem] max-w-3xl flex-col items-center justify-center px-6 py-24 text-center md:min-h-[30rem]">
+            <h2 className="text-4xl font-semibold leading-[1.1] tracking-tight md:text-6xl">
+              <Split
+                className="split"
+                t="Come as you are. There is a seat for you."
+              />
+            </h2>
+            <p className="mt-5 max-w-md text-sm leading-relaxed text-white/60 md:text-base">
+              Join us this Sunday at 8:00 AM. Bring your family, bring a friend,
+              and expect a miracle.
+            </p>
+            <a
+              href={MAP_DIRECTIONS}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-magnet
+              className="mt-8 rounded-full bg-white px-7 py-3.5 text-sm font-semibold text-char"
+            >
+              Get directions
+            </a>
+          </div>
         </div>
-        <p className="font-display mt-16 select-none whitespace-nowrap text-[12vw] font-semibold leading-[0.9] tracking-tight">
-          <Split className="split" t="Miracle Breed" />
-        </p>
+
+        <div className="px-3 pb-6 pt-14 md:px-8">
+          <div className="grid gap-10 sm:grid-cols-2 md:grid-cols-[1.4fr_1fr_1fr_1.4fr]">
+            <div>
+              <div className="flex items-center gap-3">
+                <img
+                  src={LOGO}
+                  alt=""
+                  className="size-11 rounded-full object-cover"
+                />
+                <span className="font-display text-lg font-semibold leading-tight">
+                  Miracle Breed Assembly
+                </span>
+              </div>
+              <p className="mt-4 max-w-xs text-sm leading-relaxed text-white/60">
+                A welcoming home for every family, rooted in faith.
+              </p>
+              <p className="mt-3 flex max-w-xs items-start gap-2 text-sm text-white/60">
+                <MapPin size={14} className="mt-0.5 shrink-0" />
+                {MAP_QUERY}
+              </p>
+            </div>
+
+            <div>
+              <h3 className="text-xs uppercase tracking-wider text-white/45">
+                Site map
+              </h3>
+              <ul className="mt-5 space-y-3 text-sm">
+                {links.map(([l, id]) => (
+                  <li key={l}>
+                    <a
+                      href={`#${id}`}
+                      className="text-white/85 transition-colors hover:text-gold"
+                    >
+                      {l}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div>
+              <h3 className="text-xs uppercase tracking-wider text-white/45">
+                Worship with us
+              </h3>
+              <ul className="mt-5 space-y-3 text-sm">
+                {times.map(([a, b]) => (
+                  <li key={a} className="text-white/85">
+                    {a} <span className="text-gold">{b}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div>
+              <h3 className="text-xs uppercase tracking-wider text-white/45">
+                Join us
+              </h3>
+              <div className="mt-5 flex gap-2">
+                {social.map(({ label, href, icon }) => (
+                  <a
+                    key={label}
+                    href={href}
+                    aria-label={label}
+                    target={href.startsWith("http") ? "_blank" : undefined}
+                    rel="noopener noreferrer"
+                    className="grid size-10 place-items-center rounded-full bg-white/10 transition-colors hover:bg-white/20"
+                  >
+                    {icon}
+                  </a>
+                ))}
+              </div>
+              <form
+                onSubmit={subscribe}
+                className="mt-4 flex items-center rounded-full border border-white/15 bg-white/5 p-1.5"
+              >
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="Enter your email"
+                  aria-label="Email address"
+                  className="min-w-0 flex-1 bg-transparent px-4 text-sm text-white outline-none placeholder:text-white/40"
+                />
+                <button
+                  type="submit"
+                  disabled={sub === "sending"}
+                  className="rounded-full bg-white px-5 py-2.5 text-sm font-medium text-char disabled:opacity-60"
+                >
+                  Subscribe
+                </button>
+              </form>
+              <p
+                aria-live="polite"
+                className="mt-2 min-h-5 text-xs text-white/60"
+              >
+                {sub === "done" && "Thank you. We will be in touch."}
+                {sub === "error" && "Something went wrong. Please try again."}
+                {sub === "unset" &&
+                  "Sign-up is not connected yet. Set SUBSCRIBE_URL in Landing.tsx."}
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-12 flex items-center justify-between gap-4 text-xs text-white/50">
+            <p>© {year} Miracle Breed Assembly. All rights reserved.</p>
+            <a href="#" className="transition-colors hover:text-white">
+              Back to top
+            </a>
+          </div>
+        </div>
       </footer>
 
       {/* Enable motion pop-up */}
@@ -1553,4 +1788,3 @@ export default function Landing() {
     </div>
   );
 }
-  
