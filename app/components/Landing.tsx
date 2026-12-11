@@ -36,7 +36,7 @@ const easeInOut = (t: number) =>
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 4);
 
 /* ---- Content: edit freely ---- */
-const LOGO = "/Logo.jpg"; // file in /public (the name is case-sensitive). Used in the loader, nav, menu and sermon card.
+const LOGO = "/Logo.png"; // file in /public (the name is case-sensitive). Used in the loader, nav, menu and sermon card.
 const MAP_QUERY = "Miracle Breed Assembly"; // replace with the full street address, e.g. "Miracle Breed Assembly, 12 Example Street, Lagos"
 const MAP_EMBED = `https://maps.google.com/maps?q=${encodeURIComponent(MAP_QUERY)}&z=15&output=embed`;
 const MAP_DIRECTIONS = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(MAP_QUERY)}`;
